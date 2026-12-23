@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>化学反応バトル</title>
+<meta name="claude:search" content="高校化学の合成バトルゲーム。単体から化合物を合成して集め、物質の性質を使ってCPUを攻撃し、相手の攻撃を防ぐ。反応条件と物質量を考えて遊ぶ。">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#e9eef0;--card:#fff;--ink:#16283a;--line:#b9c6cf;--acc:#6a2c8f;--on:#fff;--hp:#2f8f6b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101a22;--card:#1a2731;--ink:#e6eef3;--line:#394b59;--acc:#c89bea;--on:#1b0d26;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101a22;--card:#1a2731;--ink:#e6eef3;--line:#394b59;--acc:#c89bea;--on:#1b0d26;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1{font-size:1.3rem;margin:0 0 8px}p{margin:6px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+.hp{height:10px;background:var(--line);border-radius:5px;overflow:hidden}.hp i{display:block;height:100%;background:var(--hp);transition:width .5s}
+.inv{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px;cursor:pointer}
+button:disabled{opacity:.4}button:focus-visible,select:focus-visible{outline:3px solid var(--acc)}
+.inv b{display:block}.inv small{display:block}
+button.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.main{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#log{border-left:4px solid var(--acc)}
+.scene{position:relative;width:80%;margin:auto;font-size:.82rem;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;gap:4px 8px;padding:12px;border-radius:12px;border:3px solid var(--line);background:linear-gradient(#bfe3f5 0 52%,#cfe6b4 52%)}
+.status{background:var(--card);border:3px solid var(--ink);border-radius:12px 2px;padding:6px 10px;align-self:center;font-weight:700}.status p{margin:0 0 4px}
+.stand{position:relative;height:136px;display:flex;justify-content:center;align-items:flex-end;background:radial-gradient(closest-side,#8fb86a 96%,#0000) bottom/100% 27px no-repeat}
+.stand img{max-width:100%;height:124px;object-fit:contain;margin-bottom:10px}.stand.me img{height:132px}
+.hit img,.lab.hit{animation:hit .7s}
+.sh{position:absolute;bottom:14px;right:0;width:44px;min-height:54px;padding:6px 0;text-align:center;font:700 .8rem/1.3 system-ui;color:#14202c;background:var(--c);clip-path:polygon(0 0,100% 0,100% 65%,50% 100%,0 65%)}
+.stand:not(.me) .sh{right:auto;left:0}.sh.none{background:#0002;font-weight:400}
+.sh.melt{animation:melt 1.2s forwards}@keyframes melt{to{transform:translateY(30px) scaleY(.1);opacity:0}}
+.shot{position:absolute;z-index:2;padding:2px 10px;border-radius:99px;background:var(--acc);color:var(--on);font-weight:700;opacity:0;animation:fa 1s forwards}
+.shot.b{animation:fb 1s forwards}
+@keyframes fa{0%{left:20%;top:65%;opacity:1}99%{left:68%;top:25%;opacity:1}100%{left:68%;top:25%;opacity:0}}
+@keyframes fb{0%{left:68%;top:25%;opacity:1}99%{left:20%;top:65%;opacity:1}100%{left:20%;top:65%;opacity:0}}@keyframes hit{20%,60%{transform:translateX(-9px);opacity:.3}40%,80%{transform:translateX(9px)}}
+@media(prefers-reduced-motion:reduce){.hit img{animation:none}.shot{display:none}.sh.melt{animation-delay:0s}}
+.hud{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;gap:8px;background:var(--bg);padding:6px 0}
+.hud>div{flex:1;background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:4px 8px;font-size:.78rem;font-weight:700}
+.hud .r{text-align:right}.hud p{margin:0}.hud .hp{height:8px;margin:2px 0 4px}.hud .lb i{background:#c9892b}
+.map{grid-column:1/-1;display:flex;gap:4px;font-size:.78rem}.map b{flex:1;text-align:center;border:2px solid var(--line);border-radius:8px;background:var(--card)}.map b.on{border-color:var(--acc);background:var(--acc);color:var(--on)}
+.mv{grid-column:1/-1;display:flex;gap:8px;justify-content:center;margin-top:4px}
+.lab{height:104px;margin-bottom:10px;text-align:center;font:700 .72rem/1.35 system-ui;color:#14202c;padding-top:44px;background:var(--c);clip-path:polygon(0 38%,50% 0,100% 38%,100% 100%,0 100%)}
+.lab.none{background:#0003;font-weight:400}
+.scene.zone-me{background:linear-gradient(#efe6d2 0 52%,#cdb98f 52%)}.scene.zone-foe{background:linear-gradient(#6c5a88 0 52%,#3a2e4a 52%)}
+</style>
+</head>
+<body>
+<main><h1>化学反応バトル</h1><div id="app"></div></main>
+<script>
+/* id: [表示名, 攻撃力, 性質] */
+const S={ZnSO4:["ZnSO₄",0,"無色の水溶液"],Pb:["Pb",0,"灰色の金属"],PbO2:["PbO₂",0,"褐色の固体"],CO:["CO",5,"有毒・還元性の気体"],Fe2O3:["Fe₂O₃",0,"赤褐色の固体（鉄鉱石）"],ZnO:["ZnO",0,"白色の固体"],Al2O3:["Al₂O₃",0,"白色の固体"],H2O2:["H₂O₂",0,"主に酸化剤"],I2:["I₂",0,"紫黒色の固体・酸化剤"],HI:["HI",8,"強酸・還元性"],NO:["NO",3,"無色・有毒の気体"],NO2:["NO₂",6,"赤褐色・有毒の気体"],CuO:["CuO",0,"黒色の固体"],CuCl2:["CuCl₂",0,"青緑色の塩"],ZnCl2:["ZnCl₂",0,"白色の塩"],CuNO32:["Cu(NO₃)₂",0,"青色の塩"],CuSO4:["CuSO₄",0,"青色の塩"],NaCl:["NaCl",0,"食塩"],CaCl2:["CaCl₂",0,"白色の塩"],NH4Cl:["NH₄Cl",0,"白色の塩"],Na2SO4:["Na₂SO₄",0,"白色の塩"],NaNO3:["NaNO₃",0,"白色の塩"],ARW:["HNO₃+3HCl（王水）",18,"金や白金も溶かす"],Fe:["Fe",0,"灰色の金属"],Cu:["Cu",0,"赤色の金属"],Zn:["Zn",0,"両性金属"],Al:["Al",0,"両性金属"],Pt:["Pt",0,"反応しにくい金属"],V2O5:["V₂O₅",0,"橙黄色の固体"],H2:["H₂",0,"可燃性。火がなければ無害"],O2:["O₂",0,"助燃性"],N2:["N₂",0,"安定"],Cl2:["Cl₂",7,"有毒・酸化力"],S:["S",0,"黄色の固体"],C:["C",0,"黒色の固体"],Na:["Na",4,"水分と激しく反応"],Ca:["Ca",2,"水と反応"],
+H2O:["H₂O",0,"消火"],HCl:["HCl",9,"強酸"],CO2:["CO₂",0,"酸性酸化物・消火"],SO2:["SO₂",4,"有毒・還元性"],SO3:["SO₃",6,"酸性酸化物"],H2SO4:["H₂SO₄",14,"強酸・脱水作用"],NH3:["NH₃",5,"弱塩基・刺激臭"],HNO3:["HNO₃",12,"強酸・酸化力"],NaOH:["NaOH",8,"強塩基"],CaOH:["Ca(OH)₂",4,"強塩基"],CaO:["CaO",4,"水と発熱"],CaCO3:["CaCO₃",0,"酸と反応"]};
+const COND=["そのまま混ぜる","点火・加熱","光を当てる","高温・高圧","放電","電気分解"];
+/* [反応物, 条件, 生成物, 反応式] */
+const RX=[
+[{H2:2,O2:1},[1],{H2O:2},"2H₂ + O₂ → 2H₂O"],
+[{H2:1,Cl2:1},[1,2],{HCl:2},"H₂ + Cl₂ → 2HCl（水溶液）"],
+[{C:1,O2:1},[1],{CO2:1},"C + O₂ → CO₂"],
+[{S:1,O2:1},[1],{SO2:1},"S + O₂ → SO₂"],
+[{SO2:2,O2:1,V2O5:0},[1],{SO3:2},"2SO₂ + O₂ → 2SO₃"],
+[{SO3:1,H2O:1},[0],{H2SO4:1},"SO₃ + H₂O → H₂SO₄"],
+[{N2:1,H2:3,Fe:0},[3],{NH3:2},"N₂ + 3H₂ ⇄ 2NH₃"],
+[{N2:1,O2:1},[4],{NO:2},"N₂ + O₂ → 2NO"],
+[{NH3:4,O2:5,Pt:0},[1],{NO:4,H2O:6},"4NH₃ + 5O₂ → 4NO + 6H₂O"],
+[{NO:2,O2:1},[0],{NO2:2},"2NO + O₂ → 2NO₂"],
+[{NO2:3,H2O:1},[0],{HNO3:2,NO:1},"3NO₂ + H₂O → 2HNO₃ + NO"],
+[{Na:2,H2O:2},[0],{NaOH:2,H2:1},"2Na + 2H₂O → 2NaOH + H₂"],
+[{Ca:1,H2O:2},[0],{CaOH:1,H2:1},"Ca + 2H₂O → Ca(OH)₂ + H₂"],
+[{Ca:2,O2:1},[1],{CaO:2},"2Ca + O₂ → 2CaO"],
+[{CaO:1,H2O:1},[0],{CaOH:1},"CaO + H₂O → Ca(OH)₂"],
+[{CaO:1,CO2:1},[0],{CaCO3:1},"CaO + CO₂ → CaCO₃"],
+[{CaOH:1,CO2:1},[0],{CaCO3:1,H2O:1},"Ca(OH)₂ + CO₂ → CaCO₃ + H₂O"],
+[{CaCO3:1},[1],{CaO:1,CO2:1},"CaCO₃ → CaO + CO₂"],
+[{Cu:2,O2:1},[1],{CuO:2},"2Cu + O₂ → 2CuO"],
+[{CuO:1,H2:1},[1],{Cu:1,H2O:1},"CuO + H₂ → Cu + H₂O"],
+[{CuO:1,HCl:2},[0],{CuCl2:1,H2O:1},"CuO + 2HCl → CuCl₂ + H₂O"],
+[{Zn:1,HCl:2},[0],{ZnCl2:1,H2:1},"Zn + 2HCl → ZnCl₂ + H₂"],
+[{Cu:1,HNO3:4},[0],{CuNO32:1,NO2:2,H2O:2},"Cu + 4HNO₃ → Cu(NO₃)₂ + 2NO₂ + 2H₂O"],
+[{Cu:1,H2SO4:2},[1],{CuSO4:1,SO2:1,H2O:2},"Cu + 2H₂SO₄ → CuSO₄ + SO₂ + 2H₂O（加熱）"],
+[{HCl:1,NaOH:1},[0],{NaCl:1,H2O:1},"HCl + NaOH → NaCl + H₂O"],
+[{HCl:2,CaOH:1},[0],{CaCl2:1,H2O:2},"2HCl + Ca(OH)₂ → CaCl₂ + 2H₂O"],
+[{HCl:2,CaCO3:1},[0],{CaCl2:1,H2O:1,CO2:1},"2HCl + CaCO₃ → CaCl₂ + H₂O + CO₂"],
+[{HCl:1,NH3:1},[0],{NH4Cl:1},"HCl + NH₃ → NH₄Cl"],
+[{H2SO4:1,NaOH:2},[0],{Na2SO4:1,H2O:2},"H₂SO₄ + 2NaOH → Na₂SO₄ + 2H₂O"],
+[{HNO3:1,NaOH:1},[0],{NaNO3:1,H2O:1},"HNO₃ + NaOH → NaNO₃ + H₂O"],
+[{Na:2,Cl2:1},[1],{NaCl:2},"2Na + Cl₂ → 2NaCl"],
+[{Ca:1,Cl2:1},[1],{CaCl2:1},"Ca + Cl₂ → CaCl₂"],
+[{NH4Cl:2,CaOH:1},[1],{CaCl2:1,NH3:2,H2O:2},"2NH₄Cl + Ca(OH)₂ → CaCl₂ + 2NH₃ + 2H₂O"],
+[{HNO3:1,HCl:3},[0],{ARW:1},"HNO₃ + 3HCl → NOCl + Cl₂ + 2H₂O（王水：濃硝酸と濃塩酸を体積比1:3）"],
+[{Fe2O3:1,H2:3},[1],{Fe:2,H2O:3},"Fe₂O₃ + 3H₂ → 2Fe + 3H₂O"],
+[{Fe2O3:1,CO:3},[1],{Fe:2,CO2:3},"Fe₂O₃ + 3CO → 2Fe + 3CO₂（高炉）"],
+[{Fe2O3:1,Al:2},[1],{Fe:2,Al2O3:1},"Fe₂O₃ + 2Al → 2Fe + Al₂O₃（テルミット反応）"],
+[{C:1,CO2:1},[1],{CO:2},"C + CO₂ → 2CO"],
+[{CuO:2,C:1},[1],{Cu:2,CO2:1},"2CuO + C → 2Cu + CO₂"],
+[{ZnO:1,C:1},[1],{Zn:1,CO:1},"ZnO + C → Zn + CO"],
+[{Al2O3:2},[5],{Al:4,O2:3},"2Al₂O₃ → 4Al + 3O₂（氷晶石を加えた溶融塩電解）",4],
+[{NaCl:2},[5],{Na:2,Cl2:1},"2NaCl → 2Na + Cl₂（溶融塩電解）",3.2],
+[{CaCl2:1},[5],{Ca:1,Cl2:1},"CaCl₂ → Ca + Cl₂（溶融塩電解）",3.5],
+[{H2O2:2},[1],{H2O:2,O2:1},"2H₂O₂ → 2H₂O + O₂"],
+[{H2O2:1,SO2:1},[0],{H2SO4:1},"H₂O₂ + SO₂ → H₂SO₄"],
+[{H2O2:1,Cu:1,HCl:2},[0],{CuCl2:1,H2O:2},"Cu + H₂O₂ + 2HCl → CuCl₂ + 2H₂O"],
+[{H2:1,I2:1},[1],{HI:2},"H₂ + I₂ ⇄ 2HI"],
+[{H2O:2,I2:1,SO2:1},[0],{HI:2,H2SO4:1},"I₂ + SO₂ + 2H₂O → 2HI + H₂SO₄"],
+[{H2O2:1,HI:2},[0],{I2:1,H2O:2},"H₂O₂ + 2HI → I₂ + 2H₂O"],
+[{ZnO:1,H2SO4:1},[0],{ZnSO4:1,H2O:1},"ZnO + H₂SO₄ → ZnSO₄ + H₂O"],
+[{CuO:1,H2SO4:1},[0],{CuSO4:1,H2O:1},"CuO + H₂SO₄ → CuSO₄ + H₂O"],
+[{PbO2:1,C:2},[1],{Pb:1,CO:2},"PbO₂ + 2C → Pb + 2CO"],
+[{PbO2:1,H2:2},[1],{Pb:1,H2O:2},"PbO₂ + 2H₂ → Pb + 2H₂O"],
+[{H2O:2},[5],{H2:2,O2:1},"2H₂O → 2H₂ + O₂（電気分解）",1.23],
+[{CuCl2:1},[5],{Cu:1,Cl2:1},"CuCl₂ → Cu + Cl₂（電気分解）",1],
+[{ZnCl2:1},[5],{Zn:1,Cl2:1},"ZnCl₂ → Zn + Cl₂（溶融塩電解）",2.1]];
+/* 防御の効果: DEF[攻撃][防御] = 防げる割合 */
+const acid={NaOH:1,CaOH:1,CaCO3:1,NH3:1,CaO:1},gas={NaOH:1,CaOH:1},base={HCl:1,HNO3:1,H2SO4:1,CO2:.5,SO2:.5};
+const DEF={HCl:acid,HNO3:acid,H2SO4:{NaOH:1,CaOH:1,CaO:.5,CaCO3:.5,NH3:.5},Cl2:gas,SO2:gas,SO3:gas,NaOH:base,CaOH:base,CaO:base,NH3:{HCl:1,H2SO4:1,HNO3:1,H2O:1},Na:{},Ca:{},fire:{H2O:1,CO2:1}};
+const METAL=["Fe","Cu","Zn","Al","Pt"],CPU_SH=["Fe","Cu","Zn","Al"],SOL=["HCl","H2SO4","HNO3","NaOH","CaOH","NH3","H2O"],COL={Pt:"#aebbd6",Fe:"#9aa0a8",Cu:"#d98a55",Zn:"#b4c6d4",Al:"#e3e8ee"};
+/* その液体で溶ける金属（常温） */
+const DIS={HCl:["Zn","Fe","Al"],H2SO4:["Zn"],HNO3:["Cu","Zn"],NaOH:["Al","Zn"],CaOH:["Al","Zn"]};
+const FOE=["HNO3","HCl","Cl2","NaOH","H2SO4","fire"],CPU=["NaOH","CaCO3","HCl","H2O"];
+const IMG={me:"data:image/webp;base64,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",cpu:"data:image/webp;base64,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"};
+const app=document.getElementById("app"),$=id=>document.getElementById(id),pick=a=>a[Math.floor(Math.random()*a.length)],shuffle=a=>[...a].sort(()=>Math.random()-.5),now=()=>Date.now();
+const IGN={H2:11,C:9,S:7,Na:8,Ca:8},HEAT=["そのまま","加熱","点火"],STAY=["H2SO4","NaOH","CaOH","CaCO3","CaO"],CAT=["Pt","V2O5"],DRY=6000,MOVE=1500,COL_T=3000;
+const ZN={me:"自分の陣地",field:"フィールド",foe:"相手の陣地"},ZS=["me","field","foe"],LABMAX=100,REV=10;
+/* 研究所の材料: [1 molあたりの耐久, 電気を通すか] */
+const LABM={Fe:[8,1],Cu:[5,1],Zn:[3,1],Al:[4,1],Pt:[6,1],Pb:[2,1],Fe2O3:[1.5,0],CuO:[5,0],ZnO:[1.5,0],Al2O3:[4,0]};
+const LNOTE={Fe2O3:"鉄さびで脆く、性能が大きく落ちる",CuO:"青銅のように強度は落ちず、電気だけ通さない",ZnO:"粉状で脆く、強度が半減する",Al2O3:"酸化皮膜が強く、強度は落ちにくい"};
+const MAIN={Fe2O3:"Fe",CuO:"Cu",ZnO:"Zn",Al2O3:"Al"},metalOf=k=>MAIN[k]||k;
+DEF.H2SO4h=DEF.H2SO4;DIS.H2SO4h=["Fe","Cu","Zn","Al"];DEF.ARW=acid;DIS.ARW=METAL;DEF.NO2=gas;DEF.NO={};DEF.HI=acid;DIS.HI=["Zn","Fe","Al"];DEF.CO={};
+const CPUC=["NaOH","CaOH","CaCO3","NH3","HCl","H2O","CO2"];
+const canAtk=k=>S[k][1]>0||IGN[k]>0,r2=x=>Math.round(x*100)/100,name=k=>S[k][0];
+const POOL=["H2","O2","N2","Cl2","S","C","Fe2O3","CuO","ZnO","Al2O3","NaCl","CaCl2","I2","H2O2","PbO2","Pt","V2O5"];
+const LIM={dan:3,pb:10},BV={dan:1.1,pb:2};
+const MAKES=[["dan","ダニエル電池（1.1 V）：正極にCu＋Cuの塩の溶液、負極にZn＋Znの塩の溶液。電気分解に3回使うと消耗する。"],["pb","鉛蓄電池（2.0 V）：正極PbO₂、負極Pb、溶液H₂SO₄。電気分解に10回使うと寿命でなくなる。"],["regen","ダニエル電池の再生：消耗した電池の正極側にCuの塩、負極にZnを加える。"]];
+const BK={open:false,page:"mix"};
+let N={mix:{},lab:{},cov:{},atk:{},blk:{},make:{}},g,TM;
+try{N={...N,...JSON.parse(localStorage.getItem("note3")||"{}")}}catch(e){}
+const save=()=>{try{localStorage.setItem("note3",JSON.stringify(N))}catch(e){}};
+const push=(o,k,v)=>{o[k]=[...new Set([...(o[k]||[]),v])]};
+function attackOf(k,h){
+ if(h&&IGN[k])return{k:"fire",p:IGN[k],n:`炎（${name(k)}）`};
+ if(h===1&&k==="H2SO4")return{k:"H2SO4h",p:16,n:"熱H₂SO₄"};
+ return{k,p:S[k][1],n:name(k)};
+}
+const foeAtk=k=>k==="fire"?{k,p:8,n:"炎"}:k==="H2SO4h"?attackOf("H2SO4",1):attackOf(k,0);
+const wet=c=>c&&(STAY.includes(c.k)||now()-c.t<DRY)?c:null;
+const labMain=L=>Object.entries(L.parts).sort((a,b)=>b[1]-a[1])[0]?.[0]||"";
+function use(k){g.inv[k]=r2(g.inv[k]-Math.min(1,g.inv[k]));if(g.inv[k]<.01)delete g.inv[k]}
+function add(k,n){g.inv[k]=r2((g.inv[k]||0)+n)}
+const side=(hp,home,d,parts,cond)=>({hp,max:hp,home,z:home,inv:{},batt:[],job:null,lab:{parts,d,cond,coat:null}});
+function start(){
+ clearInterval(TM);
+ g={inv:{},P:side(70,"me",0,{},false),C:side(60,"foe",20,{Fe:20},true),mode:"mix",sel:[],cond:0,atk:"",heat:0,nlab:"",ncov:"",nextAt:now()+1500,logs:[],over:false,won:false,fl:"",ld:{},pc:60,pm:70,batt:[],bid:0,mk:{ep:"",en:"",sp:"",sn:"",bt:""}};
+ VAL=values();
+ app.innerHTML='<div class="hud" id="hud"></div><div class="scene" id="scene"><div id="sc" style="display:contents"></div></div><div class="box" id="log" aria-live="polite"></div><div id="ctl"></div>';
+ log("開始！ 自分の陣地には何もない。フィールドに移動して「収集」し、陣地に戻って金属で研究所を建てよう。");
+ dScene();dCtl();TM=setInterval(tick,250);
+}
+function log(t){g.logs.unshift(t);g.logs.length=Math.min(g.logs.length,5);$("log").innerHTML=g.logs.map((x,i)=>`<p style="margin:2px 0;opacity:${i?.6:1}">${x}</p>`).join("")}
+function dHud(){
+ const gauge=(s,n,r)=>`<div class="${r?"r":""}"><p>${n} HP ${s.hp}/${s.max}</p><div class="hp"><i style="width:${s.hp/s.max*100}%"></i></div><p>研究所 ${s.lab.d}/${LABMAX}${s.lab.d?"":"（復活不可）"}</p><div class="hp lb"><i style="width:${s.lab.d/LABMAX*100}%"></i></div></div>`;
+ $("hud").innerHTML=gauge(g.P,"ウサギ",0)+gauge(g.C,"オオカミ",1);
+}
+function dScene(){
+ const P=g.P,C=g.C,z=P.z,lo=z==="me"?P:z==="foe"?C:null;
+ const lab=s=>{const L=s.lab,m=labMain(L),mine=s===P,k=`${mine}`,hit=g.ld[k]!==undefined&&L.d<g.ld[k];g.ld[k]=L.d;
+  return `<div class="lab ${L.d?"":"none"} ${hit?"hit":""}" style="--c:${COL[metalOf(m)]||"#9aa0a8"}">${mine?"自分の":"相手の"}研究所<br>${L.d?`${L.d}/${LABMAX} ${L.cond?"⚡":"🚫"}`:"未建設"}${wet(L.coat)?`<br>💧${name(L.coat.k)}`:""}</div>`};
+ const hc=C.hp<g.pc,hm=P.hp<g.pm;g.pc=C.hp;g.pm=P.hp;
+ $("sc").innerHTML=`<div class="map">${ZS.map(x=>`<b class="${z===x?"on":""}">${ZN[x]}${z===x?" 🐰":""}</b>`).join("")}</div>
+ <div class="stand me ${hm?"hit":""}"><img src="${IMG.me}" alt="自分のウサギ"></div><div>${lo?lab(lo):""}</div><div class="stand ${hc?"hit":""}">${C.z===z?`<img src="${IMG.cpu}" alt="相手のオオカミ">`:""}</div>
+ <div class="mv">${(z==="me"?[]:[]).concat(NEXT(z).map(x=>`<button data-a="mv" data-z="${x}">移動 → ${ZN[x]}</button>`)).join("")}</div>`;
+ $("scene").className="scene zone-"+z;dHud();
+}
+const NEXT=z=>z==="me"?["field"]:z==="foe"?["field"]:["me","foe"];
+function shot(label,dir,cb){
+ const e=document.createElement("span");e.className="shot"+(dir==="b"?" b":"");e.textContent=label;$("scene").appendChild(e);
+ setTimeout(()=>e.remove(),1000);setTimeout(cb,900);
+}
+function book(){
+ const btn=`<div class="row"><button data-a="book">📖 反応ノートを${BK.open?"閉じる":"開く"}</button></div>`;
+ if(!BK.open)return btn;
+ const covers=[...new Set(Object.values(DEF).flatMap(o=>Object.keys(o)))];
+ const attacks=Object.keys(S).filter(k=>S[k][1]).length+Object.keys(IGN).length+1;
+ const pages={
+  mix:["合成",RX.length,RX.filter(r=>N.mix[r[3]]).map(r=>`${r[3]}　［${r[1].map(c=>COND[c]).join("・")}${r[4]?`・必要電圧 約${r[4]} V`:""}］`)],
+  lab:["研究所",Object.keys(LABM).length,Object.keys(N.lab).map(k=>`${name(k)}：1 molで耐久 +${LABM[k][0]}${LABM[k][1]?"":"・電気を通さない"}${LNOTE[k]?`（${LNOTE[k]}）`:""}`)],
+  cov:["壁のカバー",covers.length,Object.keys(N.cov).map(k=>`${name(k)}：${STAY.includes(k)?"壁に残る":"6秒で乾く"}${N.blk[k]?`／${N.blk[k].join("、")}を防げた`:""}`)],
+  atk:["攻撃",attacks,Object.entries(N.atk).map(([k,p])=>`${k}：攻撃力 ${p}${k==="炎（H₂）"?"（爆発で自分にも同じダメージ）":""}`)],
+  make:["作成",MAKES.length,MAKES.filter(m=>N.make[m[0]]).map(m=>m[1])]};
+ const [,total,list]=pages[BK.page];
+ return btn+`<div class="box"><div class="row">${Object.entries(pages).map(([k,v])=>`<button data-p="${k}" class="${BK.page===k?"sel":""}">${v[0]} ${v[2].length}/${v[1]}</button>`).join("")}</div><p><b>見つけた数 ${list.length}/${total}</b></p>${list.map(t=>`<p>${t}</p>`).join("")||"<p>まだ記録はありません。</p>"}</div>`;
+}
+function dCtl(){
+ const el=$("ctl");
+ if(g.over){el.innerHTML=`<h1>${g.won?"勝利！":"敗北…"}</h1><button class="main" data-a="re">もう一度戦う</button>`+book();return}
+ const m=g.mode,P=g.P,c=wet(P.lab.coat),A=g.atk&&attackOf(g.atk,g.heat),tg=targetFor(P,g.C);
+ const tab=(k,t)=>`<button data-m="${k}" class="${m===k?"sel":""}">${t}</button>`;
+ const select=(id,list,v)=>`<select id="${id}">${list.map((x,i)=>`<option value="${i}" ${i===v?"selected":""}>${x}</option>`).join("")}</select>`;
+ const on=k=>m==="mix"?g.sel.includes(k):m==="lab"?g.nlab===k:m==="cov"?g.ncov===k:g.atk===k;
+ const bc=b=>{const l=LIM[b.type],k="#"+b.id;return `<button data-s="${k}" class="${on(k)?"sel":""}" aria-pressed="${on(k)}"><b>電池</b><small>${b.type==="dan"?"ダニエル電池":"鉛蓄電池"}・${BV[b.type]} V</small><small>使用${b.use}/${l}${b.use>=l?"・消耗":""}</small></button>`};
+ const items=Object.entries(g.inv).filter(([k])=>m==="lab"?LABM[k]:m==="cov"?!METAL.includes(k)&&!CAT.includes(k):m==="atk"?canAtk(k):true);
+ const opt=v=>`<option value="">なし</option>`+Object.keys(g.inv).map(k=>`<option value="${k}" ${v===k?"selected":""}>${name(k)}</option>`).join("");
+ const slot=(id,t)=>`<p>${t}<br><select id="mk_${id}">${opt(g.mk[id])}</select></p>`;
+ const form=`<div class="box"><p><b>電池を作る</b>（研究所で。材料は1 molずつ使う）</p>${slot("ep","正極の電極")}${slot("en","負極の電極")}${slot("sp","正極側の溶液")}${slot("sn","負極側の溶液（鉛蓄電池は空欄）")}<p>再生する電池<br><select id="mk_bt"><option value="">なし</option>${g.batt.filter(b=>b.type==="dan").map(b=>`<option value="${b.id}" ${g.mk.bt==b.id?"selected":""}>ダニエル電池（使用${b.use}/3）</option>`).join("")}</select></p></div>`;
+ const card=([k,n])=>`<button data-s="${k}" class="${on(k)?"sel":""}" aria-pressed="${on(k)}"><b>${name(k)}</b><small>${r2(n)} mol</small><small>${m==="lab"?`耐久 +${LABM[k][0]}/mol${LABM[k][1]?"":"・電気を通さない"}`:S[k][2]}</small></button>`;
+ const body=m==="make"?form:`<div class="inv">${(m==="mix"?g.batt.map(bc):[]).join("")}${items.map(card).join("")||"<p>該当する物質がありません。「収集」しよう。</p>"}</div>`;
+ const go=m==="mix"?select("cond",COND,g.cond)+`<button class="main" data-a="mix" ${g.sel.length?"":"disabled"}>反応させる</button>`:
+  m==="make"?`<button class="main" data-a="make">作成する</button>`:
+  m==="lab"?`<button class="main" data-a="doLab" ${g.nlab?"":"disabled"}>研究所に使う</button>`:
+  m==="cov"?`<button class="main" data-a="doCov" ${g.ncov?"":"disabled"}>壁をカバーする</button>`:
+  select("heat",HEAT,g.heat)+`<button class="main" data-a="doAtk" ${g.atk&&tg?"":"disabled"}>攻撃！</button><span>対象：${tg==="char"?"オオカミ":tg==="lab"?"相手の研究所":"なし"}</span>${A&&boom(A)?"<span>⚠ 爆発で自分もダメージを受ける</span>":""}`;
+ el.innerHTML=`<div class="row">${tab("mix","合成")}${tab("make","作成")}${tab("lab","研究所")}${tab("cov",`壁のカバー：${g.ncov?name(g.ncov)+"（選択中）":c?name(c.k):"なし"}`)}${tab("atk",`攻撃：${A?A.n:"なし"}`)}<button id="col" class="main" data-a="col">収集する</button></div>${body}<div class="row">${go}</div>`+book();
+ updateCol();
+}
+function updateCol(){
+ const b=$("col");if(!b)return;const j=g.P.job;
+ b.disabled=!!j||g.P.z!=="field";
+ b.textContent=j?`${j.t==="mv"?"移動中":"収集中"}…あと${Math.max(1,Math.ceil((j.end-now())/1000))}秒`:g.P.z==="field"?"収集する（3秒）":"収集はフィールドで";
+}
+/* 場所と対象 */
+function targetFor(att,def){
+ if(def.z===att.z&&att.z!==def.home)return"char";
+ if(att.z===def.home)return"lab";
+ return"";
+}
+function needLab(){
+ if(g.P.z!=="me"){log("合成・作成・研究所の作業は、自分の陣地でしかできない。");return true}
+ if(g.P.lab.d<=0){log("先に「研究所」タブで金属を使い、研究所を建てよう。");return true}
+ return false;
+}
+function mix(){
+ if(needLab())return;
+ const bs=g.sel.filter(x=>x[0]==="#").map(x=>g.batt.find(b=>b.id==x.slice(1))).filter(Boolean),subs=g.sel.filter(x=>x[0]!=="#");
+ const ids=[...subs].sort().join(),i=RX.findIndex(r=>Object.keys(r[0]).sort().join()===ids&&r[1].includes(g.cond));
+ g.sel=[];
+ if(i<0){log("反応は起こらなかった。物質の組み合わせと条件を見直そう。");return}
+ const [need,,made,eq,vmin]=RX[i];let bts=[],V=0;
+ if(g.cond===5){
+  if(!g.P.lab.cond){log("研究所が電気を通さない（酸化物だけで建てた）。金属を加えて配線しよう。");return}
+  bts=bs.filter(b=>b.use<LIM[b.type]);
+  if(!bts.length){log(bs.length?"電池が消耗している。「作成」タブで再生しよう。":"電気分解には電池が必要。「作成」タブで電池を作ろう。");return}
+  V=r2(bts.reduce((v,b)=>v+BV[b.type],0));
+  if(V<vmin){log(`電圧が足りない。直列につないだ電池は${V} V、この電気分解には約${vmin} V必要。電池を増やそう。`);return}
+ }
+ const miss=Object.keys(need).filter(k=>!g.inv[k]);
+ if(miss.length){log(`${miss.map(k=>name(k)).join("、")}が足りない。`);return}
+ const ext=Math.min(2,...Object.entries(need).filter(([,v])=>v).map(([k,v])=>g.inv[k]/v));
+ if(ext<.25){log("量が少なすぎて反応がほとんど進まなかった。");return}
+ for(const k in need)if(need[k]){g.inv[k]=r2(g.inv[k]-need[k]*ext);if(g.inv[k]<.01)delete g.inv[k]}
+ for(const k in made)add(k,made[k]*ext);
+ let t=`合成成功！ ${eq}<br>${Object.entries(made).map(([k,v])=>`${name(k)} ${r2(v*ext)} mol`).join("、")}を入手。`;
+ if(bts.length){
+  bts.forEach(b=>b.use++);
+  const dead=bts.filter(b=>b.type==="pb"&&b.use>=LIM.pb),flat=bts.filter(b=>b.type==="dan"&&b.use>=LIM.dan);
+  g.batt=g.batt.filter(b=>!dead.includes(b));
+  t+=`<br>電池${bts.length}個を直列（${V} V）で使用。`;
+  if(dead.length)t+="<br>鉛蓄電池が寿命でゴミになって消えた。";
+  if(flat.length)t+="<br>ダニエル電池が消耗した。再生できる。";
+ }
+ log(t);N.mix[eq]=1;save();
+ for(const k of ["atk","nlab","ncov"])if(!g.inv[g[k]])g[k]="";
+}
+function make(){
+ if(needLab())return;
+ const{ep,en,sp,sn,bt}=g.mk,CU=["CuSO4","CuCl2","CuNO32"],ZN2=["ZnSO4","ZnCl2"],has=a=>a.every(k=>g.inv[k]),reset=()=>{g.mk={ep:"",en:"",sp:"",sn:"",bt:""}};
+ if(bt&&!ep&&!sn&&CU.includes(sp)&&en==="Zn"&&has([sp,en])){
+  const b=g.batt.find(x=>x.id==bt&&x.type==="dan");
+  if(b){use(sp);use(en);b.use=0;N.make.regen=1;save();log("ダニエル電池を再生した。正極側のCu²⁺と負極のZnを補った。");reset();return}}
+ let type="";
+ if(ep==="Cu"&&en==="Zn"&&CU.includes(sp)&&ZN2.includes(sn)&&has([ep,en,sp,sn]))type="dan";
+ else if(ep==="PbO2"&&en==="Pb"&&sp==="H2SO4"&&!sn&&has([ep,en,sp]))type="pb";
+ if(!type){log(ep==="Zn"&&en==="Cu"?"イオン化傾向の大きいZnが負極になる。正極と負極を入れ替えよう。":"電池にならなかった。材料は何も使っていない。");return}
+ [ep,en,sp,sn].filter(Boolean).forEach(use);
+ g.batt.push({id:++g.bid,type,use:0});N.make[type]=1;save();
+ log(`${type==="dan"?"ダニエル電池":"鉛蓄電池"}を作った！ 手札の「電池」に加わった。`);reset();
+}
+/* 研究所づくりと壁のカバー */
+function doLab(){
+ const k=g.nlab,L=g.P.lab;if(!k||!g.inv[k])return;
+ if(g.P.z!=="me"){log("研究所は自分の陣地でしか作業できない。");return}
+ if(L.d>=LABMAX){log("研究所の耐久は上限。");return}
+ use(k);const[v,cd]=LABM[k];L.parts[k]=(L.parts[k]||0)+v;L.d=Math.min(LABMAX,r2(L.d+v));if(cd)L.cond=true;N.lab[k]=1;save();
+ log(`${name(k)}を1 mol使い、研究所の耐久が+${v}。${LNOTE[k]?`<br>${LNOTE[k]}。`:""}`);
+ if(!g.inv[k])g.nlab="";dScene();
+}
+function doCover(){
+ const c=g.ncov,L=g.P.lab;if(!c||!g.inv[c])return;
+ if(g.P.z!=="me"||L.d<=0){log("壁のカバーは、建てた自分の研究所でしかできない。");return}
+ use(c);g.ncov="";if(Object.values(DEF).some(o=>c in o))N.cov[c]=1;
+ const main=metalOf(labMain(L));
+ if(DIS[c]?.includes(main)){L.d=Math.max(0,L.d-3);L.coat=null;log(`${name(c)}で${main}の壁が溶けた！ 耐久 −3`)}
+ else{L.coat={k:c,t:now()};log(`研究所の壁を${name(c)}でカバーした。`)}
+ save();dScene();
+}
+/* 攻撃 */
+function doAttack(){
+ const a=g.atk;if(!a||!g.inv[a])return;const A=attackOf(a,g.heat);
+ if(!A.p){log(`${A.n}はそのままでは攻撃にならない。点火などが必要。`);return}
+ const t=targetFor(g.P,g.C);if(!t){log("ここには攻撃できる対象がいない。");return}
+ use(a);N.atk[A.n]=A.p;save();g.lastA=A.k;g.atk="";
+ if(boom(A)){log(`あなたは${A.n}に点火した！`);shot(A.n,"a",()=>{});explode(g.P,A,t,"me")}else{log(`あなたの${A.n}を発射！`);shot(A.n,"a",()=>impact(A,t,"me"))}dCtl();
+}
+function impact(a,kind,from){
+ if(g.over)return;
+ const att=from==="me"?g.P:g.C,def=from==="me"?g.C:g.P,mine=def===g.P,who=from==="me"?"あなた":"相手";
+ if(targetFor(att,def)!==kind){log(`${who}の${a.n}は外れた。`);return}
+ if(kind==="char"){
+  def.hp=Math.max(0,def.hp-a.p);log(`${who}の${a.n}が${mine?"あなた":"オオカミ"}に命中！ <b>${a.p}ダメージ</b>`);if(!def.hp)ko(def);
+ }else{
+  const L=def.lab,c=wet(L.coat),main=metalOf(labMain(L)),cv=c?DEF[a.k]?.[c.k]||0:0,corr=!!main&&DIS[a.k]?.includes(main),dmg=Math.round(a.p*(1-cv)*(corr?1.5:1));
+  if(mine&&cv)push(N.blk,c.k,a.n);
+  L.d=Math.max(0,r2(L.d-dmg));
+  log(`${who}の${a.n}が${mine?"あなた":"相手"}の研究所に：${cv===1?"完全に防がれた":cv?"一部防がれた":"防げなかった"}${corr?`（${main}の壁が溶けて被害拡大）`:""}。<b>耐久 −${dmg}</b>`);
+ }
+ save();dScene();dCtl();
+}
+/* H₂は点火した瞬間に爆発し、点火した本人も同じダメージを受ける */
+const boom=A=>A.n==="炎（H₂）";
+function explode(s,A,t,from){
+ s.hp=Math.max(0,s.hp-A.p);log(`H₂の爆発で${s===g.P?"あなた":"オオカミ"}も<b>${A.p}ダメージ</b>`);
+ impact(A,t,from);
+ if(!s.hp&&!g.over){ko(s);save();dScene();dCtl()}
+}
+function ko(s){
+ const me=s===g.P;
+ if(s.lab.d>0){s.hp=s.max;s.lab.d=Math.max(0,s.lab.d-REV);s.z=s.home;s.job=null;log(`${me?"あなた":"オオカミ"}は倒れたが、研究所で復活した！（研究所の耐久 −${REV}）`);dScene();dCtl()}
+ else{g.over=true;g.won=!me;clearInterval(TM);log(me?"研究所が壊れていて復活できない…":"相手は復活できない！")}
+}
+/* 相手の思考に使う物質の価値（中間物質にも価値が伝わる） */
+let VAL;
+function values(){
+ const v={};for(const k in S)v[k]=Math.max(S[k][1],IGN[k]?IGN[k]*.3:0,LABM[k]?LABM[k][0]*1.5:0,k==="H2SO4"?16:0,1);
+ for(let n=0;n<4;n++)for(const[need,,made]of RX){const out=Object.entries(made).reduce((t,[k,c])=>t+v[k]*c,0),ins=Object.entries(need).filter(([,c])=>c),tot=ins.reduce((t,[,c])=>t+c,0);ins.forEach(([k])=>v[k]=Math.max(v[k],.6*out/tot))}
+ return v;
+}
+const take=(inv,k,n)=>{inv[k]=r2(inv[k]-Math.min(n,inv[k]));if(inv[k]<.01)delete inv[k]};
+function gather(s){
+ const inv=s===g.P?g.inv:s.inv,got=shuffle(POOL.slice(2)).slice(0,3);
+ [["H2",3],["O2",3],...got.map(k=>[k,2])].forEach(([k,n])=>inv[k]=r2((inv[k]||0)+n));
+ if(s===g.P){log(`収集完了：H₂ 3 mol、O₂ 3 mol、${got.map(k=>name(k)+" 2 mol").join("、")}`);dCtl()}
+ else if(g.P.z===s.z)log("相手は収集を終えた。");
+}
+function arrive(s,to){
+ const was=g.P.z===g.C.z;s.z=to;const is=g.P.z===g.C.z;
+ if(s===g.P)log(`${ZN[to]}に到着した。`);
+ if(is&&!was)log("オオカミと同じ場所になった！");else if(was&&!is&&s===g.C)log("オオカミが去っていった。");
+ dScene();if(s===g.P||was!==is)dCtl();
+}
+/* 相手が今の手札でできる一番得な反応 */
+function cpuReaction(){
+ const C=g.C,I=C.inv;let best=null;
+ if(C.lab.d<=0)return null;
+ for(const r of RX){
+  const[need,conds,made,,vmin]=r;
+  if(!Object.keys(need).every(k=>I[k]))continue;
+  const bts=[];
+  if(conds.includes(5)){let V=0;for(const b of C.batt){if(V>=vmin)break;bts.push(b);V+=BV[b.type]}if(!C.lab.cond||V<vmin)continue}
+  const ext=Math.min(2,...Object.entries(need).filter(([,c])=>c).map(([k,c])=>I[k]/c));
+  if(ext<.25)continue;
+  const sum=o=>Object.entries(o).reduce((t,[k,c])=>t+VAL[k]*c,0),gain=(sum(made)-sum(need))*ext*(.8+Math.random()*.4);
+  if(gain>.5&&(!best||gain>best.gain))best={need,made,ext,bts,gain};
+ }
+ return best;
+}
+function cpuBattery(){
+ const I=g.C.inv;if(g.C.batt.length||g.C.lab.d<=0)return null;
+ if(I.PbO2&&I.Pb&&I.H2SO4)return{type:"pb",use:["PbO2","Pb","H2SO4"]};
+ const cu=["CuSO4","CuCl2","CuNO32"].find(k=>I[k]),zn=["ZnSO4","ZnCl2"].find(k=>I[k]);
+ return I.Cu&&I.Zn&&cu&&zn?{type:"dan",use:["Cu","Zn",cu,zn]}:null;
+}
+/* 相手の行動：持っている物質だけを使う */
+function cpuThink(){
+ const C=g.C,P=g.P,L=C.lab,I=C.inv,seen=C.z===P.z,say=t=>{if(seen)log(t)};
+ const atk=Object.keys(I).filter(k=>!CAT.includes(k)).flatMap(k=>[0,1,2].map(h=>({k,A:attackOf(k,h)}))).filter(o=>o.A.p>0&&(!boom(o.A)||(targetFor(C,P)==="char"&&P.hp<=o.A.p&&C.hp>o.A.p))).sort((a,b)=>b.A.p-a.A.p);
+ const mats=Object.keys(I).filter(k=>LABM[k]).sort((a,b)=>LABM[b][0]-LABM[a][0]);
+ const t=targetFor(C,P);
+ if(t&&atk.length&&Math.random()<.65){
+  const main=metalOf(labMain(P.lab)),kill=t==="lab"?atk.filter(o=>DIS[o.A.k]?.includes(main)):[],o=kill[0]||(Math.random()<.7?atk[0]:pick(atk));
+  take(I,o.k,1);if(boom(o.A)){log(`相手が${o.A.n}に点火した！`);shot(o.A.n,"b",()=>{});explode(C,o.A,t,"cpu")}else{log(`相手の${o.A.n}が飛んできた！`);shot(o.A.n,"b",()=>impact(o.A,t,"cpu"))}return;
+ }
+ const react=cpuReaction(),build=mats.length&&L.d<60;
+ if(C.z==="foe"){
+  if(build){const k=mats[0],[v,cd]=LABM[k];take(I,k,1);L.parts[k]=(L.parts[k]||0)+v;L.d=Math.min(LABMAX,r2(L.d+v));if(cd)L.cond=true;say(`相手は${name(k)}で研究所を強化した。`);dScene();return}
+  if(!wet(L.coat)&&Math.random()<.3){const main=metalOf(labMain(L)),ok=CPUC.filter(x=>I[x]&&!DIS[x]?.includes(main));
+   if(ok.length){const k=pick(ok);take(I,k,1);L.coat={k,t:now()};say(`相手は研究所の壁を${name(k)}でカバーした。`);dScene();return}}
+  const bt=cpuBattery();
+  if(bt){bt.use.forEach(k=>take(I,k,1));C.batt.push({type:bt.type,use:0});say("相手は電池を作った。");return}
+  if(react){
+   for(const k in react.need)if(react.need[k])take(I,k,react.need[k]*react.ext);
+   for(const k in react.made)I[k]=r2((I[k]||0)+react.made[k]*react.ext);
+   react.bts.forEach(b=>b.use++);C.batt=C.batt.filter(b=>b.use<LIM[b.type]);
+   say("相手は物質を合成した。");return}
+ }
+ let want;
+ if(!atk.length&&!react&&!mats.length)want="field";
+ else if(build||react)want="foe";
+ else if(atk.length)want=P.z!=="me"?P.z:P.lab.d>0?"me":"field";
+ else want="field";
+ if(want===C.z){
+  if(C.z==="field"){C.job={t:"col",end:now()+COL_T};say("相手は収集を始めた。");return}
+  if(C.z==="foe")want="field";else return;
+ }
+ const to=ZS[ZS.indexOf(C.z)+(ZS.indexOf(want)>ZS.indexOf(C.z)?1:-1)];
+ C.job={t:"mv",to,end:now()+MOVE};
+}
+function tick(){
+ if(g.over)return;const t=now();
+ for(const s of [g.P,g.C]){const j=s.job;if(j&&t>=j.end){s.job=null;if(j.t==="mv")arrive(s,j.to);else gather(s)}}
+ if(!g.C.job&&t>=g.nextAt){g.nextAt=t+1000+Math.random()*1500;cpuThink()}
+ const fl=`${!!wet(g.P.lab.coat)},${!!wet(g.C.lab.coat)}`;if(fl!==g.fl){g.fl=fl;dScene()}
+ updateCol();
+}
+app.onclick=e=>{
+ const b=e.target.closest("button");if(!b||b.disabled)return;const{s,m,a,p,z}=b.dataset;
+ if(g.P.job&&["mix","make","doLab","doCov","doAtk","mv","col"].includes(a)){log(g.P.job.t==="mv"?"移動中で動けない。":"収集中で動けない。");return}
+ if(s){const k=g.mode;
+  if(k==="mix"){const i=g.sel.indexOf(s);if(i>=0)g.sel.splice(i,1);else if(s[0]==="#"?g.sel.filter(x=>x[0]==="#").length<6:g.sel.filter(x=>x[0]!=="#").length<3)g.sel.push(s)}
+  else if(k==="lab")g.nlab=g.nlab===s||!LABM[s]?"":s;
+  else if(k==="cov"){
+   if(g.ncov===s)g.ncov="";
+   else if(METAL.includes(s)||CAT.includes(s))log(`${name(s)}は壁のカバーに使えない。`);
+   else g.ncov=s}
+  else g.atk=g.atk===s?"":canAtk(s)?s:"";
+ }
+ else if(m){g.mode=m;g.sel=[]}
+ else if(a==="book")BK.open=!BK.open;else if(p)BK.page=p;
+ else if(a==="mix")mix();else if(a==="make")make();else if(a==="doLab")doLab();else if(a==="doCov")doCover();else if(a==="doAtk")doAttack();
+ else if(a==="mv"){if(NEXT(g.P.z).includes(z)){g.P.job={t:"mv",to:z,end:now()+MOVE};log(`${ZN[z]}へ移動中…`)}}
+ else if(a==="col"){if(g.P.z==="field"){g.P.job={t:"col",end:now()+COL_T};log("収集を始めた。（3秒間は動けない）")}}
+ else if(a==="re")return start();
+ dCtl();
+};
+app.onchange=e=>{const id=e.target.id;if(id&&id.startsWith("mk_"))g.mk[id.slice(3)]=e.target.value;if(id==="cond")g.cond=+e.target.value;if(id==="heat"){g.heat=+e.target.value;dCtl()}};
+start();
+</script>
+</body>
+</html>
